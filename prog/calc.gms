@@ -22,6 +22,7 @@ Equations
     EQ_ENG(R,I,K)           'energy balances'
     EQ_ESCMX(ME,MK)         'max energy supply constraint'
     EQ_ESCMN(ME,MK)         'min energy supply constraint'
+    EQ_OIL_TESMX(ME) 'Maximum oil primary energy supply'
     EQ_SRCMX(R,I,L,J)       'max service share ratio constraint'
     EQ_SRCMN(R,I,L,J)       'min service share ratio constraint'
     EQ_STGMX(R,I,L,O)       'max service share constraint on technology in service sub-group'
@@ -58,6 +59,10 @@ EQ_ESCMX(ME,MK)$(emax(ME,MK) ne inf)..
     emax(ME,MK) =g= sum((R,I)$M_ME(R,I,ME),sum(M_MK(MK,K),VE(R,I,K)));
 EQ_ESCMN(ME,MK)$emin(ME,MK)..
     emin(ME,MK) =l= sum((R,I)$M_ME(R,I,ME),sum(M_MK(MK,K),VE(R,I,K)));
+EQ_OIL_TESMX(ME)$(emax(ME,'OILALL') ne inf)..
+    sum((R,I)$M_ME(R,I,ME),
+        VE(R,I,'CRUM2')+VE(R,I,'OILM4')-VE(R,I,'OILM3'))
+    =l= emax(ME,'OILALL');    
 EQ_RTCMX(R,I,ML)$tumx(R,I,ML)..
     tumx(R,I,ML) =g= sum(L$M_ML(ML,L),VR(R,I,L));
 EQ_RTCMN(R,I,ML)$tumn(R,I,ML)..
@@ -113,7 +118,7 @@ EQ_DMPG(R,I,L,J,L1,J1)$FL_DMPG(R,I,L,J,L1,J1)..
 
 Model AIMTechnology /
     EQ_SVC,EQ_SDC,EQ_ENG,
-    EQ_ESCMX,EQ_ESCMN,EQ_SRCMX,EQ_SRCMN,EQ_RTCMX,EQ_RTCMN,EQ_STCMX,EQ_STCMN,EQ_SGCMX,EQ_SGCMN,EQ_SWCMX,EQ_SWCMN,EQ_STGMX,EQ_STGMN
+    EQ_ESCMX,EQ_ESCMN,EQ_SRCMX,EQ_OIL_TESMX,EQ_SRCMN,EQ_RTCMX,EQ_RTCMN,EQ_STCMX,EQ_STCMN,EQ_SGCMX,EQ_SGCMN,EQ_SWCMX,EQ_SWCMN,EQ_STGMX,EQ_STGMN
 $if %TECH_RETROFIT%==on EQ_STRMX,EQ_STRMN,
     EQ_END,
     EQ_OCC,
@@ -149,6 +154,7 @@ Parameter
     cp_t(R,I,L)         'annualized capital cost of technology replacement'
     tax_t(MQ,MG)        'emission tax'
 ;
+Parameter oil_check(ME,*) 'Oil supply diagnosis (PJ)';
 * default value
 phi(R,I,L,J)$FL_ILJ(R,I,L,J)        =0;
 xi(R,I,L,K)$FL_ILK(R,I,L,K)         =0;
@@ -262,6 +268,49 @@ Solve AIMTechnology minimizing VTC using LP;
 if(AIMTechnology.modelstat>2,
     year_inf=%calc_year%;
 );
+* ==================================================
+* Oil supply diagnosis
+* ==================================================
+
+if(AIMTechnology.modelstat eq 1,
+
+    oil_check(ME,'Limit')$(emax(ME,'OILALL') ne inf)
+        = emax(ME,'OILALL');
+
+    oil_check(ME,'CRUM2')
+        = sum((R,I)$M_ME(R,I,ME),
+            VE.l(R,I,'CRUM2'));
+
+    oil_check(ME,'OILM3')
+        = sum((R,I)$M_ME(R,I,ME),
+            VE.l(R,I,'OILM3'));
+
+    oil_check(ME,'OILM4')
+        = sum((R,I)$M_ME(R,I,ME),
+            VE.l(R,I,'OILM4'));
+
+    oil_check(ME,'Constrained')$(emax(ME,'OILALL') ne inf)
+        = sum((R,I,K)$(
+            M_ME(R,I,ME) and M_MK('OILALL',K)
+          ), VE.l(R,I,K));
+
+    oil_check(ME,'Excess')$(emax(ME,'OILALL') ne inf)
+        = oil_check(ME,'Constrained')
+        - oil_check(ME,'Limit');
+
+    display oil_check;
+
+);
+Parameter oil_detail(R,I,K);
+
+oil_detail(R,I,K)$(
+    (sameas(R,'BRA') or sameas(R,'JPN') or sameas(R,'USA'))
+    and
+    (sameas(K,'CRUM2') or sameas(K,'OILM3')
+     or sameas(K,'OILM4') or sameas(K,'OILM5'))
+) = VE.l(R,I,K);
+
+display oil_detail;
 $if %nonCO2pricing%==on $include '%1/inc_prog/nonCO2FFIpricing.gms'
 $if %CPregdiff%==on     $batinclude '%1/inc_prog/cpregdiff.gms' %1
 $if %CP_curpol_ELV2%==on    $batinclude '%1/inc_prog/cpregdiff2.gms' %1
