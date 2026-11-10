@@ -22,7 +22,10 @@ Equations
     EQ_ENG(R,I,K)           'energy balances'
     EQ_ESCMX(ME,MK)         'max energy supply constraint'
     EQ_ESCMN(ME,MK)         'min energy supply constraint'
-    EQ_OIL_TESMX(ME) 'Maximum oil primary energy supply'
+    EQ_OIL_TESMX(ME)        'Maximum oil primary energy supply'
+    EQ_BIO_TESMX(ME)        'Maximum bio primary energy supply'
+    EQ_COAL_TESMX(ME)       'Maximum coal primary energy supply'
+    EQ_GAS_TESMX(ME)        'Maximum gas primary energy supply'
     EQ_SRCMX(R,I,L,J)       'max service share ratio constraint'
     EQ_SRCMN(R,I,L,J)       'min service share ratio constraint'
     EQ_STGMX(R,I,L,O)       'max service share constraint on technology in service sub-group'
@@ -59,10 +62,52 @@ EQ_ESCMX(ME,MK)$(emax(ME,MK) ne inf)..
     emax(ME,MK) =g= sum((R,I)$M_ME(R,I,ME),sum(M_MK(MK,K),VE(R,I,K)));
 EQ_ESCMN(ME,MK)$emin(ME,MK)..
     emin(ME,MK) =l= sum((R,I)$M_ME(R,I,ME),sum(M_MK(MK,K),VE(R,I,K)));
-EQ_OIL_TESMX(ME)$(emax(ME,'OILALL') ne inf)..
+    
+
+EQ_COAL_TESMX(ME)$(coal_tes_limit(ME) ne inf)..
+    sum((R,I)$(M_ME(R,I,ME) and not sameas(I,'IPS')),
+          VE(R,I,'HCLM2')
+        + VE(R,I,'BCLM2')
+        + VE(R,I,'HCLTM')
+        + VE(R,I,'HCLTE')
+        + VE(R,I,'HCLTCC')
+        + VE(R,I,'BCLTM')
+        + VE(R,I,'BCLTE')
+        + VE(R,I,'BCLTCC'))
+    =l= coal_tes_limit(ME);
+
+EQ_OIL_TESMX(ME)$(oil_tes_limit(ME) ne inf)..
+    sum((R,I)$(M_ME(R,I,ME) and not sameas(I,'IPS')),
+          VE(R,I,'CRUM2')
+        + VE(R,I,'OILM4')
+        - VE(R,I,'OILM3'))
+    =l= oil_tes_limit(ME);
+
+EQ_GAS_TESMX(ME)$(gas_tes_limit(ME) ne inf)..
+    sum((R,I)$(M_ME(R,I,ME) and not sameas(I,'IPS')),
+          VE(R,I,'NGSM2G')
+        + VE(R,I,'NGSIMP')
+        + VE(R,I,'NGSM2L')
+        + VE(R,I,'NGSTM')
+        + VE(R,I,'NGSTE')
+        + VE(R,I,'NGSTCC'))
+    =l= gas_tes_limit(ME);
+
+
+
+EQ_BIO_TESMX(ME)$(bio_tes_limit(ME) ne inf)..
     sum((R,I)$M_ME(R,I,ME),
-        VE(R,I,'CRUM2')+VE(R,I,'OILM4')-VE(R,I,'OILM3'))
-    =l= emax(ME,'OILALL');    
+          VE(R,I,'CRN')
+        + VE(R,I,'CRNE')
+        + VE(R,I,'CRNM')
+        + VE(R,I,'CRNEZ')
+        + VE(R,I,'CRNM0L')
+        + VE(R,I,'CRN1ST')
+        + VE(R,I,'CRNEC')
+        + VE(R,I,'CRNM0C'))
+    =l= bio_tes_limit(ME);
+
+
 EQ_RTCMX(R,I,ML)$tumx(R,I,ML)..
     tumx(R,I,ML) =g= sum(L$M_ML(ML,L),VR(R,I,L));
 EQ_RTCMN(R,I,ML)$tumn(R,I,ML)..
@@ -118,7 +163,7 @@ EQ_DMPG(R,I,L,J,L1,J1)$FL_DMPG(R,I,L,J,L1,J1)..
 
 Model AIMTechnology /
     EQ_SVC,EQ_SDC,EQ_ENG,
-    EQ_ESCMX,EQ_ESCMN,EQ_SRCMX,EQ_OIL_TESMX,EQ_SRCMN,EQ_RTCMX,EQ_RTCMN,EQ_STCMX,EQ_STCMN,EQ_SGCMX,EQ_SGCMN,EQ_SWCMX,EQ_SWCMN,EQ_STGMX,EQ_STGMN
+    EQ_ESCMX,EQ_ESCMN,EQ_SRCMX,EQ_OIL_TESMX,EQ_COAL_TESMX,EQ_GAS_TESMX,EQ_BIO_TESMX,EQ_SRCMN,EQ_RTCMX,EQ_RTCMN,EQ_STCMX,EQ_STCMN,EQ_SGCMX,EQ_SGCMN,EQ_SWCMX,EQ_SWCMN,EQ_STGMX,EQ_STGMN
 $if %TECH_RETROFIT%==on EQ_STRMX,EQ_STRMN,
     EQ_END,
     EQ_OCC,
@@ -166,6 +211,10 @@ year_inf                            =%endyr%;
 
 * assign parameters
 $batinclude %f_interp% emax 'ME,MK'     emax_t  'ME,MK'     'not K_EXRES(MK)'  
+$batinclude %f_interp% bio_tes_limit 'ME' bio_tes_limit_t 'ME' 1
+$batinclude %f_interp% coal_tes_limit 'ME' coal_tes_limit_t 'ME' 1
+$batinclude %f_interp% oil_tes_limit 'ME' oil_tes_limit_t 'ME' 1
+$batinclude %f_interp% gas_tes_limit 'ME' gas_tes_limit_t 'ME' 1
 $batinclude %f_interp% a    'R,I,L,J'   an_t    'R,I,L,J'   'FL_ILJ(R,I,L,J)'
 $batinclude %f_interp% e    'R,I,L,K'   en_t    'R,I,L,K'   'FL_ILK(R,I,L,K)'
 $batinclude %f_interp% romx 'R,I,L'     romx_t  'R,I,L'     'FL_IL(R,I,L)'
@@ -265,52 +314,35 @@ DVPG.l(R,I,L,J,dummy2)$FL_ILJ(R,I,L,J)  =dvpg_p(R,I,L,J,dummy2);
 AIMTechnology.optfile  =1;
 AIMTechnology.holdfixed=1;
 Solve AIMTechnology minimizing VTC using LP;
+
 if(AIMTechnology.modelstat>2,
     year_inf=%calc_year%;
 );
-* ==================================================
-* Oil supply diagnosis
-* ==================================================
 
-if(AIMTechnology.modelstat eq 1,
+abort$(AIMTechnology.modelstat ne 1)
+    "Model is not optimal", AIMTechnology.modelstat;
 
-    oil_check(ME,'Limit')$(emax(ME,'OILALL') ne inf)
-        = emax(ME,'OILALL');
+Parameter bio_check(ME,*);
 
-    oil_check(ME,'CRUM2')
-        = sum((R,I)$M_ME(R,I,ME),
-            VE.l(R,I,'CRUM2'));
+bio_check(ME,'Limit') = bio_tes_limit(ME);
 
-    oil_check(ME,'OILM3')
-        = sum((R,I)$M_ME(R,I,ME),
-            VE.l(R,I,'OILM3'));
+bio_check(ME,'Actual') =
+    sum((R,I)$M_ME(R,I,ME),
+          VE.l(R,I,'CRNE')
+        + VE.l(R,I,'CRNM')
+        + VE.l(R,I,'CRNEZ')
+        + VE.l(R,I,'CRNM0L')
+        + VE.l(R,I,'CRN1ST')
+        + VE.l(R,I,'CRNEC')
+        + VE.l(R,I,'CRNM0C'));
 
-    oil_check(ME,'OILM4')
-        = sum((R,I)$M_ME(R,I,ME),
-            VE.l(R,I,'OILM4'));
+bio_check(ME,'Excess')$(
+    bio_tes_limit(ME) ne inf
+) = bio_check(ME,'Actual') - bio_check(ME,'Limit');
 
-    oil_check(ME,'Constrained')$(emax(ME,'OILALL') ne inf)
-        = sum((R,I,K)$(
-            M_ME(R,I,ME) and M_MK('OILALL',K)
-          ), VE.l(R,I,K));
+display bio_check;
 
-    oil_check(ME,'Excess')$(emax(ME,'OILALL') ne inf)
-        = oil_check(ME,'Constrained')
-        - oil_check(ME,'Limit');
 
-    display oil_check;
-
-);
-Parameter oil_detail(R,I,K);
-
-oil_detail(R,I,K)$(
-    (sameas(R,'BRA') or sameas(R,'JPN') or sameas(R,'USA'))
-    and
-    (sameas(K,'CRUM2') or sameas(K,'OILM3')
-     or sameas(K,'OILM4') or sameas(K,'OILM5'))
-) = VE.l(R,I,K);
-
-display oil_detail;
 $if %nonCO2pricing%==on $include '%1/inc_prog/nonCO2FFIpricing.gms'
 $if %CPregdiff%==on     $batinclude '%1/inc_prog/cpregdiff.gms' %1
 $if %CP_curpol_ELV2%==on    $batinclude '%1/inc_prog/cpregdiff2.gms' %1
