@@ -285,6 +285,8 @@ emax(ME,MK)$(K_EXRES(MK) and %calc_year% eq %start_year%)       =emax_t(ME,MK,'%
 emax_ex(ME,MK)$(K_EXRES(MK) and %calc_year% gt %start_year%)    =emax_ex_load(ME,MK);
 emax(ME,MK)$(K_EXRES(MK) and %calc_year% gt %start_year%)       =emax_ex_y_load(ME,MK);
 
+$if setglobal industry_share_policy $include '%prog_dir%/inc_prog/industry_share_calc.gms'
+
 * bound settings
 
 RES_END.up(MR,INT)$MR_INT(MR,INT)                               =res_end_up(MR,INT,'%calc_year%');
@@ -311,8 +313,30 @@ DVPG.l(R,I,L,J,dummy2)$FL_ILJ(R,I,L,J)  =dvpg_p(R,I,L,J,dummy2);
 
 * optimization
 
+* Oil TES diagnosis before solve
+oil_check(ME,'Input2005') = oil_tes_limit_t(ME,'2005');
+oil_check(ME,'AtSolve')   = oil_tes_limit(ME);
+oil_check(ME,'Finite')    = (oil_tes_limit(ME) ne inf);
+
+oil_check(ME,'CRUM2') =
+    sum((R,I)$(M_ME(R,I,ME) and not sameas(I,'IPS')),
+        FL_IK(R,I,'CRUM2'));
+
+oil_check(ME,'OILM4') =
+    sum((R,I)$(M_ME(R,I,ME) and not sameas(I,'IPS')),
+        FL_IK(R,I,'OILM4'));
+
+oil_check(ME,'OILM3') =
+    sum((R,I)$(M_ME(R,I,ME) and not sameas(I,'IPS')),
+        FL_IK(R,I,'OILM3'));
+
+display oil_check;
+
+
+
 AIMTechnology.optfile  =1;
 AIMTechnology.holdfixed=1;
+option limrow=1;
 Solve AIMTechnology minimizing VTC using LP;
 
 if(AIMTechnology.modelstat>2,
@@ -321,6 +345,23 @@ if(AIMTechnology.modelstat>2,
 
 abort$(AIMTechnology.modelstat ne 1)
     "Model is not optimal", AIMTechnology.modelstat;
+
+
+* Check actual oil TES supply after solve
+oil_check(ME,'Actual') =
+    sum((R,I)$(M_ME(R,I,ME) and not sameas(I,'IPS')),
+          VE.l(R,I,'CRUM2')
+        + VE.l(R,I,'OILM4')
+        - VE.l(R,I,'OILM3'));
+
+oil_check(ME,'Excess')$(oil_tes_limit(ME) ne inf) =
+    oil_check(ME,'Actual') - oil_tes_limit(ME);
+
+oil_check(ME,'EqLevel') = EQ_OIL_TESMX.l(ME);
+oil_check(ME,'EqUpper') = EQ_OIL_TESMX.up(ME);
+
+display oil_check;
+
 
 Parameter bio_check(ME,*);
 
