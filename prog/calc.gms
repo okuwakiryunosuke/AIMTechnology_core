@@ -161,7 +161,10 @@ $if %TECH_RETROFIT%==on +sum((R,I,L,L1)$FL_ILR(R,I,L,L1),sum(H$FL_LH(R,L,H),cr(R
 EQ_DMPG(R,I,L,J,L1,J1)$FL_DMPG(R,I,L,J,L1,J1)..
     (1+phi(R,I,L,J))*a(R,I,L,J)*VX(R,I,L)+DVPG(R,I,L,J,'1') =e= (1+phi(R,I,L1,J1))*a(R,I,L1,J1)*VX(R,I,L1)+DVPG(R,I,L1,J1,'2');
 
+$if setglobal historical_power_caps $include '%prog_dir%/inc_prog/historical_primary_energy_equations.gms'
+
 Model AIMTechnology /
+$if setglobal historical_power_caps EQ_HIST_PE_MAX,EQ_HIST_PE_MIN,
     EQ_SVC,EQ_SDC,EQ_ENG,
     EQ_ESCMX,EQ_ESCMN,EQ_SRCMX,EQ_OIL_TESMX,EQ_COAL_TESMX,EQ_GAS_TESMX,EQ_BIO_TESMX,EQ_SRCMN,EQ_RTCMX,EQ_RTCMN,EQ_STCMX,EQ_STCMN,EQ_SGCMX,EQ_SGCMN,EQ_SWCMX,EQ_SWCMN,EQ_STGMX,EQ_STGMN
 $if %TECH_RETROFIT%==on EQ_STRMX,EQ_STRMN,
